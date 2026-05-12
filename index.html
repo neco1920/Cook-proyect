@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestor de Recetas Pro 🍽️</title>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --primary: #ff6b6b;
+      --secondary: #4ecdc4;
+      --accent: #ffe66d;
+      --bg: #f7f1e3;
+      --text: #2d3436;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: white;
+      text-align: center;
+      padding: 2rem;
+    }
+
+    .container {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 1.5rem;
+      padding: 1.5rem;
+    }
+
+    .card {
+      background: white;
+      padding: 1.5rem;
+      border-radius: 15px;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+    }
+
+    input, textarea, select {
+      width: 100%;
+      padding: 0.7rem;
+      margin-bottom: 1rem;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+    }
+
+    button {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 0.8rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    #lista {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px,1fr));
+      gap: 1rem;
+    }
+
+    .item {
+      background: white;
+      padding: 1rem;
+      border-radius: 15px;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+    }
+
+    .tag {
+      background: var(--accent);
+      padding: 3px 8px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      font-weight: bold;
+    }
+
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🍽️ Gestor de Recetas</h1>
+  
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <h2>Nueva Receta</h2>
+    <form id="form">
+      <input id="nombre" placeholder="Nombre del plato" required>
+      <select id="tipo" required>
+        <option value="">Categoría</option>
+        <option>Desayuno</option>
+        <option>Almuerzo</option>
+        <option>Cena</option>
+        <option>Postre</option>
+      </select>
+      <textarea id="ingredientes" placeholder="Ingredientes" required></textarea>
+      <textarea id="pasos" placeholder="Preparación" required></textarea>
+      <button>Guardar Receta</button>
+    </form>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Mis Recetas</h2>
+      <select id="filtro">
+        <option>Todos</option>
+        <option>Desayuno</option>
+        <option>Almuerzo</option>
+        <option>Cena</option>
+        <option>Postre</option>
+      </select>
+    </div>
+
+    <div id="lista"></div>
+  </div>
+
+</div>
+
+<script>
+let recetas = JSON.parse(localStorage.getItem('recetas')) || [];
+
+// --- SEGURIDAD ---
+function sanitizar(texto){
+  const div = document.createElement('div');
+  div.textContent = texto;
+  return div.innerHTML.trim();
+}
+
+function validar(nombre, tipo, ingredientes, pasos){
+  const regex = /^[a-zA-Z0-9\sáéíóúÁÉÍÓÚñÑ]{3,50}$/;
+
+  if(!regex.test(nombre)){
+    alert('Nombre inválido');
+    return false;
+  }
+  if(!tipo){
+    alert('Selecciona categoría');
+    return false;
+  }
+  if(ingredientes.length < 5 || pasos.length < 5){
+    alert('Texto demasiado corto');
+    return false;
+  }
+
+  return true;
+}
+
+function guardar(){
+  localStorage.setItem('recetas', JSON.stringify(recetas));
+}
+
+// --- RENDER ---
+function render(filtro='Todos'){
+  const lista = document.getElementById('lista');
+  lista.innerHTML = '';
+
+  let data = filtro === 'Todos' ? recetas : recetas.filter(r => r.tipo === filtro);
+
+  if(data.length === 0){
+    lista.textContent = 'No hay recetas aún';
+    return;
+  }
+
+  data.forEach(r => {
+    const card = document.createElement('div');
+    card.className = 'item';
+
+    const title = document.createElement('h3');
+    title.textContent = r.nombre;
+
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.textContent = r.tipo;
+
+    const btn = document.createElement('button');
+    btn.textContent = 'Eliminar';
+    btn.onclick = () => {
+      if(confirm('¿Eliminar receta?')){
+        recetas = recetas.filter(x => x.id !== r.id);
+        guardar();
+        render(filtro);
+      }
+    };
+
+    card.appendChild(tag);
+    card.appendChild(title);
+    card.appendChild(btn);
+
+    lista.appendChild(card);
+  });
+}
+
+// --- EVENTOS ---
+document.getElementById('form').addEventListener('submit', e => {
+  e.preventDefault();
+
+  let nombre = sanitizar(document.getElementById('nombre').value);
+  let tipo = document.getElementById('tipo').value;
+  let ingredientes = sanitizar(document.getElementById('ingredientes').value);
+  let pasos = sanitizar(document.getElementById('pasos').value);
+
+  if(!validar(nombre, tipo, ingredientes, pasos)) return;
+
+  recetas.unshift({
+    id: Date.now().toString(),
+    nombre,
+    tipo,
+    ingredientes,
+    pasos
+  });
+
+  guardar();
+  render(document.getElementById('filtro').value);
+  document.getElementById('form').reset();
+});
+
+// filtro
+document.getElementById('filtro').addEventListener('change', e => {
+  render(e.target.value);
+});
+
+render();
+</script>
+
+</body>
+</html>
